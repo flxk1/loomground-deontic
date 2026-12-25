@@ -529,8 +529,8 @@ def analyze(sentence: str) -> ProseFrame:
         break
 
     # Scope/effect statement (constitutive, not a duty): a scope verb phrase
-    # ("apply to", "apply from", "affect", "preclude", "be without prejudice
-    # to" — artifacts/gazetteer/scope_verbs.json, the sole source of this
+    # ("apply to", "apply where", "affect", "preclude", "be without prejudice
+    # to", ... — artifacts/gazetteer/scope_verbs.json, the sole source of this
     # list) opening exactly where `action` would otherwise start. Such a
     # sentence states what an instrument/provision does or covers, not a
     # bearer's duty: operator, bearer, action and action_head all abstain
