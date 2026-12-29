@@ -1,6 +1,6 @@
 ---
 name: deontic
-description: 'Transcribe a natural-language norm into a verified deontic formula. Use when the user wants to formalise an obligation, permission, or prohibition as a typed statement O/P/F(bearer : action); classify the Hohfeldian incident (claim, duty, privilege, no-right, power, liability, immunity, disability); decide whether a "right" is a claim or a liberty; validate a deontic statement; or flag candidate normative conflicts across a set of norms. The procedure transcribes each norm, classifies its incident, validates it against the schema with a bundled engine, flags conflicts, and reports what is a deontic statement versus what belongs to the reasoning layer. Triggers on "formalise this obligation", "write this as a deontic statement", "O/P/F", "is this a claim or a liberty", "validate this deontic formula", "are these norms in conflict".'
+description: 'Transcribe a natural-language norm into a verified deontic formula. Use when the user wants to formalise an obligation, permission, or prohibition as a typed statement O/P/F(bearer : action); classify the Hohfeldian incident (claim, duty, privilege, no-right, power, liability, immunity, disability); decide whether a "right" is a claim or a liberty; validate a deontic statement; or flag candidate normative conflicts across a set of norms. The procedure transcribes each norm, classifies its incident, validates it against the schema with a bundled engine, flags conflicts, and reports what is a deontic statement versus what belongs to the reasoning layer. Triggers on "formalise this obligation", "write this as a deontic statement", "O/P/F", "is this a claim or a liberty", "validate this deontic formula", "are these norms in conflict". Not for deciding which of two conflicting norms prevails, deadlines, or legal advice.'
 allowed-tools: deontic_parse deontic_conflicts
 governance:
   grade: L1
@@ -30,8 +30,9 @@ The bundled engine (`deontic_engine.py`, stdlib-only) is the checker; run it, do
 not hand-judge well-formedness.
 
 ## Step 0 — Load the language
-Read `llms.txt` and `deontic-card.json` from the package artifacts (or this
-skill's copy). They give the whole surface: three modalities `O`/`P`/`F` (one
+Read `llms.txt` and `deontic-card.json` from the package artifacts
+(`deontic/artifacts/` in the installed package, `src/deontic/artifacts/` in the
+repository; this skill folder holds no copy). They give the whole surface: three modalities `O`/`P`/`F` (one
 primitive; `F≡O¬`, `P≡¬O¬`), the eight Hohfeld incidents in four correlative
 pairs, and the canonical statement grammar.
 
@@ -54,10 +55,17 @@ A "right" is ambiguous (this is Hohfeld's point). Decide:
   mistake — it puts the modality on the wrong party.
 
 ## Step 3 — Transcribe and classify (the engine does the work)
-Primary path: call `deontic_parse` with
-`{"statement": "The processor shall not engage a subprocessor."}` — it returns
-the formula fields (modality, bearer, action, condition, exception,
-exception_status, incident, negated) and the `render` round-trip.
+You write the formula from the slots of Step 1; the tool checks it. Primary
+path: call `deontic_parse` with the formula, not the sentence:
+`{"statement": "F(processor : engage a subprocessor) unless [the controller authorises it]"}`.
+It returns the formula fields (operator, bearer, action, condition, exception,
+exception_status, incident, negated), the rendered `formula` and a
+`round_trip` flag. A plain
+sentence such as "The processor shall not engage a subprocessor." comes back
+as `ok: false` with a syntax error. `incident` is empty for a formula parsed
+this way: the tool has no sentence to classify. State the incident from Step 2
+and the incident pairs in `llms.txt` and mark it as your classification, or use the
+shell fallback below, which classifies it from the sentence.
 `exception_status` (`none_detected` / `internal_parsed` /
 `EXCEPTION_XREF_UNRESOLVED` / `EXCEPTION_EXTERNAL_UNRESOLVED`,
 `eng.classify_exception_status`) is a pure classification of the `exception`
@@ -91,8 +99,9 @@ A statement that will not validate is not a deontic formula — fix the slots.
 ## Step 5 — Flag conflicts, do not resolve them
 Across the whole set, call `deontic_conflicts` with
 `{"statements": ["O(a : x)", "F(a : x)", ...]}` — each statement is parsed and
-the candidate conflicts returned (shell fallback:
-`eng.detect_conflicts([...])`). A candidate conflict is
+the candidate conflicts returned (shell fallback: parse first, because the
+function takes formula objects, not strings:
+`eng.detect_conflicts([eng.parse(s) for s in statements])`). A candidate conflict is
 the same bearer and unsigned action bound to incompatible truth values. Polarity
 matters: `O(a)` clashes with `O(¬a)`, while `O(¬a)` and `F(a)` agree. The skill
 **flags** it (`resolution: candidate-escalate`); it never picks a winner — a
